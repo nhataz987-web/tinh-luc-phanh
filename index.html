@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#111827">
+  <title>Ứng dụng tính lực phanh</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; padding: 20px; min-height: 100vh;
+      background: #f3f4f6; color: #111827;
+      font-family: Arial, Helvetica, sans-serif;
+    }
+    .app {
+      width: 100%; max-width: 520px; margin: 0 auto;
+      background: #fff; border-radius: 18px; padding: 22px;
+      box-shadow: 0 8px 30px rgba(0,0,0,.08);
+    }
+    h1 { font-size: 25px; margin: 0 0 8px; }
+    .sub { color: #6b7280; font-size: 14px; margin-bottom: 22px; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    label { display: block; font-size: 14px; font-weight: 600; margin-bottom: 7px; }
+    input {
+      width: 100%; padding: 13px 12px; border: 1px solid #d1d5db;
+      border-radius: 10px; font-size: 18px; outline: none;
+    }
+    input:focus { border-color: #2563eb; box-shadow: 0 0 0 3px #dbeafe; }
+    .results { margin-top: 22px; background: #f3f4f6; border-radius: 13px; padding: 17px; }
+    .result { padding: 10px 0; border-bottom: 1px solid #d1d5db; }
+    .result:last-child { border: 0; }
+    .result-label { color: #6b7280; font-size: 13px; margin-bottom: 6px; }
+    .result-value { font-size: 22px; font-weight: 700; overflow-wrap: anywhere; }
+    .total { color: #047857; font-size: 30px; }
+    .buttons { display: flex; gap: 10px; margin-top: 16px; }
+    button {
+      flex: 1; border: 0; border-radius: 10px; padding: 13px 10px;
+      font-size: 15px; font-weight: 700; cursor: pointer;
+    }
+    .copy { background: #2563eb; color: white; }
+    .clear { background: #e5e7eb; color: #111827; }
+    .hint { margin-top: 15px; color: #6b7280; font-size: 12px; line-height: 1.5; }
+    .error { color: #b91c1c; font-size: 13px; margin-top: 12px; min-height: 18px; }
+    @media (max-width: 380px) {
+      body { padding: 10px; }
+      .app { padding: 16px; }
+      .result-value { font-size: 19px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <h1>🚗 TÍNH LỰC PHANH</h1>
+    <div class="sub">Nhập lực phanh 4 bánh để xem kết quả tự động.</div>
+
+    <section class="grid">
+      <div>
+        <label for="frontLeft">Bánh trước trái</label>
+        <input id="frontLeft" type="number" min="0" step="any" inputmode="decimal" placeholder="Nhập số">
+      </div>
+      <div>
+        <label for="frontRight">Bánh trước phải</label>
+        <input id="frontRight" type="number" min="0" step="any" inputmode="decimal" placeholder="Nhập số">
+      </div>
+      <div>
+        <label for="rearLeft">Bánh sau trái</label>
+        <input id="rearLeft" type="number" min="0" step="any" inputmode="decimal" placeholder="Nhập số">
+      </div>
+      <div>
+        <label for="rearRight">Bánh sau phải</label>
+        <input id="rearRight" type="number" min="0" step="any" inputmode="decimal" placeholder="Nhập số">
+      </div>
+    </section>
+
+    <div class="error" id="error" aria-live="polite"></div>
+
+    <section class="results" aria-live="polite">
+      <div class="result">
+        <div class="result-label">BÁNH TRƯỚC</div>
+        <div class="result-value" id="frontResult">—</div>
+      </div>
+      <div class="result">
+        <div class="result-label">BÁNH SAU</div>
+        <div class="result-value" id="rearResult">—</div>
+      </div>
+      <div class="result">
+        <div class="result-label">TỔNG 4 BÁNH (CỘNG 4 LỰC PHANH)</div>
+        <div class="result-value total" id="totalResult">—</div>
+      </div>
+    </section>
+
+    <div class="buttons">
+      <button class="copy" id="copyButton" type="button">Sao chép kết quả</button>
+      <button class="clear" id="clearButton" type="button">Xóa số liệu</button>
+    </div>
+
+    <div class="hint">
+      Độ lệch (%) = (Lực lớn − Lực nhỏ) / Lực lớn × 100%.<br>
+      Phần trăm hiển thị 1 chữ số thập phân. Tổng 4 bánh là phép cộng 4 lực phanh, không phải phần trăm.
+    </div>
+  </main>
+
+  <script>
+    const ids = ["frontLeft", "frontRight", "rearLeft", "rearRight"];
+    const fields = ids.map(id => document.getElementById(id));
+    const frontResult = document.getElementById("frontResult");
+    const rearResult = document.getElementById("rearResult");
+    const totalResult = document.getElementById("totalResult");
+    const error = document.getElementById("error");
+
+    function readValues() {
+      return fields.map(field => {
+        const raw = field.value.trim();
+        return raw === "" ? null : Number(raw);
+      });
+    }
+
+    function axleResult(a, b) {
+      const high = Math.max(a, b);
+      const low = Math.min(a, b);
+      const percent = high === 0 ? 0 : ((high - low) / high) * 100;
+      return `${high} - ${low} - ${percent.toFixed(1)}%`;
+    }
+
+    function calculate() {
+      const values = readValues();
+      const complete = values.every(value => value !== null);
+      const valid = values.every(value => value !== null && Number.isFinite(value) && value >= 0);
+
+      if (!complete) {
+        frontResult.textContent = "—";
+        rearResult.textContent = "—";
+        totalResult.textContent = "—";
+        error.textContent = "";
+        return;
+      }
+      if (!valid) {
+        frontResult.textContent = "—";
+        rearResult.textContent = "—";
+        totalResult.textContent = "—";
+        error.textContent = "Vui lòng nhập 4 số hợp lệ, không âm.";
+        return;
+      }
+
+      error.textContent = "";
+      frontResult.textContent = axleResult(values[0], values[1]);
+      rearResult.textContent = axleResult(values[2], values[3]);
+      const total = values.reduce((sum, value) => sum + value, 0);
+      totalResult.textContent = Number.isInteger(total) ? String(total) : total.toFixed(2);
+    }
+
+    fields.forEach(field => field.addEventListener("input", calculate));
+
+    document.getElementById("clearButton").addEventListener("click", () => {
+      fields.forEach(field => field.value = "");
+      calculate();
+      fields[0].focus();
+    });
+
+    document.getElementById("copyButton").addEventListener("click", async () => {
+      calculate();
+      if (readValues().some(value => value === null) || error.textContent) {
+        error.textContent = "Nhập đủ 4 số hợp lệ trước khi sao chép.";
+        return;
+      }
+      const text = [
+        `Bánh trước: ${frontResult.textContent}`,
+        `Bánh sau: ${rearResult.textContent}`,
+        `Tổng 4 bánh: ${totalResult.textContent}`
+      ].join("\\n");
+      try {
+        await navigator.clipboard.writeText(text);
+        error.style.color = "#047857";
+        error.textContent = "Đã sao chép kết quả.";
+      } catch {
+        error.style.color = "#b91c1c";
+        error.textContent = "Không sao chép tự động được. Bạn có thể chọn và sao chép kết quả thủ công.";
+      }
+    });
+  </script>
+</body>
+</html>
