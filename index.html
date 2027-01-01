@@ -4,8 +4,6 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#111827">
-  <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-capable" content="yes">
   <link rel="apple-touch-icon" href="/icon.png">
   <link rel="icon" type="image/png" href="/icon.png">
   <link rel="manifest" href="/manifest.json">
@@ -22,7 +20,13 @@
       background: #fff; border-radius: 18px; padding: 22px;
       box-shadow: 0 8px 30px rgba(0,0,0,.08);
     }
+    .topbar { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
     h1 { font-size: 25px; margin: 0 0 8px; }
+    .theme-toggle {
+      flex: 0 0 auto; width: auto; padding: 8px 11px; margin-top: -4px;
+      border: 1px solid #d1d5db; border-radius: 10px;
+      background: #f3f4f6; color: #111827; font-size: 13px;
+    }
     .sub { color: #6b7280; font-size: 14px; margin-bottom: 22px; }
     .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
     label { display: block; font-size: 14px; font-weight: 600; margin-bottom: 7px; }
@@ -45,6 +49,18 @@
     .copy { background: #2563eb; color: white; }
     .clear { background: #e5e7eb; color: #111827; }
     .error { color: #b91c1c; font-size: 13px; margin-top: 12px; min-height: 18px; }
+
+    body.dark { background: #0b1020; color: #f3f4f6; }
+    body.dark .app { background: #172033; box-shadow: 0 8px 30px rgba(0,0,0,.3); }
+    body.dark .sub, body.dark .result-label { color: #aab4c5; }
+    body.dark input { background: #0f172a; color: #f9fafb; border-color: #475569; }
+    body.dark input::placeholder { color: #94a3b8; }
+    body.dark input:focus { border-color: #60a5fa; box-shadow: 0 0 0 3px rgba(37,99,235,.25); }
+    body.dark .results { background: #0f172a; }
+    body.dark .result { border-color: #334155; }
+    body.dark .total { color: #34d399; }
+    body.dark .theme-toggle { background: #263449; color: #f9fafb; border-color: #475569; }
+    body.dark .clear { background: #334155; color: #f9fafb; }
     @media (max-width: 380px) {
       body { padding: 10px; }
       .app { padding: 16px; }
@@ -54,7 +70,10 @@
 </head>
 <body>
   <main class="app">
-    <h1>🚗 TÍNH LỰC PHANH</h1>
+    <div class="topbar">
+      <h1>🚗 TÍNH LỰC PHANH</h1>
+      <button class="theme-toggle" id="themeToggle" type="button" aria-label="Bật chế độ tối"> 🌕 Tối</button>
+    </div>
     <div class="sub">Nhập lực phanh 4 bánh để xem kết quả tự động.</div>
 
     <section class="grid">
@@ -94,13 +113,31 @@
     </section>
 
     <div class="buttons">
-      <button class="copy" id="screenshotButton" type="button">Chụp màn hình</button>
+      <button class="copy" id="screenshotButton" type="button">Chụp màn hình kết quả</button>
       <button class="clear" id="clearButton" type="button">Xóa số liệu</button>
     </div>
   </main>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
   <script>
+    const themeToggle = document.getElementById("themeToggle");
+    const savedTheme = localStorage.getItem("brake-app-theme");
+
+    function applyTheme(theme) {
+      const isDark = theme === "dark";
+      document.body.classList.toggle("dark", isDark);
+      themeToggle.textContent = isDark ? "☀️ Sáng": '<span style="color:#9ca3af">🌕</span> Tối';
+      themeToggle.setAttribute("aria-label", isDark ? "Bật chế độ sáng" : "Bật chế độ tối");
+      document.querySelector('meta[name="theme-color"]').setAttribute("content", isDark ? "#0b1020" : "#111827");
+    }
+
+    applyTheme(savedTheme === "dark" ? "dark" : "light");
+    themeToggle.addEventListener("click", () => {
+      const nextTheme = document.body.classList.contains("dark") ? "light" : "dark";
+      localStorage.setItem("brake-app-theme", nextTheme);
+      applyTheme(nextTheme);
+    });
+
     const ids = ["frontLeft", "frontRight", "rearLeft", "rearRight"];
     const fields = ids.map(id => document.getElementById(id));
     const frontResult = document.getElementById("frontResult");
@@ -168,7 +205,7 @@
         return;
       }
 
-      const target = document.querySelector(".app");
+      const target = document.querySelector(".results");
       const button = document.getElementById("screenshotButton");
       button.disabled = true;
       button.textContent = "Đang tạo ảnh...";
@@ -178,23 +215,23 @@
           throw new Error("Không tải được công cụ chụp ảnh. Kiểm tra kết nối mạng rồi thử lại.");
         }
         const canvas = await html2canvas(target, {
-          backgroundColor: "#f3f4f6",
+          backgroundColor: getComputedStyle(target).backgroundColor,
           scale: 2,
           useCORS: true
         });
         const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/png"));
         if (!blob) throw new Error("Không tạo được ảnh.");
 
-        const file = new File([blob], "tinh-luc-phanh.png", { type: "image/png" });
+        const file = new File([blob], "ket-qua-luc-phanh.png", { type: "image/png" });
         if (navigator.canShare && navigator.canShare({ files: [file] })) {
-          await navigator.share({ files: [file], title: "Tính Lực Phanh" });
+          await navigator.share({ files: [file], title: "Kết quả tính lực phanh" });
           error.style.color = "#047857";
           error.textContent = "Đã tạo ảnh kết quả.";
         } else {
           const url = URL.createObjectURL(blob);
           const link = document.createElement("a");
           link.href = url;
-          link.download = "tinh-luc-phanh.png";
+          link.download = "ket-qua-luc-phanh.png";
           document.body.appendChild(link);
           link.click();
           link.remove();
@@ -209,7 +246,7 @@
         }
       } finally {
         button.disabled = false;
-        button.textContent = "Chụp màn hình";
+        button.textContent = "Chụp màn hình kết quả";
       }
     });
   </script>
