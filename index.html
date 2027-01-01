@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#111827">
   <link rel="apple-touch-icon" href="/icon.png">
-<link rel="icon" type="image/png" href="/icon.png">
-<link rel="manifest" href="/manifest.json">
+  <link rel="icon" type="image/png" href="/icon.png">
+  <link rel="manifest" href="/manifest.json">
   <title>Ứng dụng tính lực phanh</title>
   <style>
     * { box-sizing: border-box; }
@@ -42,7 +42,6 @@
     }
     .copy { background: #2563eb; color: white; }
     .clear { background: #e5e7eb; color: #111827; }
-    .hint { margin-top: 15px; color: #6b7280; font-size: 12px; line-height: 1.5; }
     .error { color: #b91c1c; font-size: 13px; margin-top: 12px; min-height: 18px; }
     @media (max-width: 380px) {
       body { padding: 10px; }
@@ -93,16 +92,12 @@
     </section>
 
     <div class="buttons">
-      <button class="copy" id="copyButton" type="button">Sao chép kết quả</button>
+      <button class="copy" id="screenshotButton" type="button">Chụp màn hình</button>
       <button class="clear" id="clearButton" type="button">Xóa số liệu</button>
-    </div>
-
-    <div class="hint">
-      Độ lệch (%) = (Lực lớn − Lực nhỏ) / Lực lớn × 100%.<br>
-      Phần trăm hiển thị 1 chữ số thập phân. Tổng 4 bánh là phép cộng 4 lực phanh, không phải phần trăm.
     </div>
   </main>
 
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
   <script>
     const ids = ["frontLeft", "frontRight", "rearLeft", "rearRight"];
     const fields = ids.map(id => document.getElementById(id));
@@ -135,6 +130,7 @@
         rearResult.textContent = "—";
         totalResult.textContent = "—";
         error.textContent = "";
+        error.style.color = "#b91c1c";
         return;
       }
       if (!valid) {
@@ -142,10 +138,12 @@
         rearResult.textContent = "—";
         totalResult.textContent = "—";
         error.textContent = "Vui lòng nhập 4 số hợp lệ, không âm.";
+        error.style.color = "#b91c1c";
         return;
       }
 
       error.textContent = "";
+      error.style.color = "#b91c1c";
       frontResult.textContent = axleResult(values[0], values[1]);
       rearResult.textContent = axleResult(values[2], values[3]);
       const total = values.reduce((sum, value) => sum + value, 0);
@@ -160,24 +158,56 @@
       fields[0].focus();
     });
 
-    document.getElementById("copyButton").addEventListener("click", async () => {
+    document.getElementById("screenshotButton").addEventListener("click", async () => {
       calculate();
       if (readValues().some(value => value === null) || error.textContent) {
-        error.textContent = "Nhập đủ 4 số hợp lệ trước khi sao chép.";
+        error.textContent = "Nhập đủ 4 số hợp lệ trước khi chụp màn hình.";
+        error.style.color = "#b91c1c";
         return;
       }
-      const text = [
-        `Bánh trước: ${frontResult.textContent}`,
-        `Bánh sau: ${rearResult.textContent}`,
-        `Tổng 4 bánh: ${totalResult.textContent}`
-      ].join("\\n");
+
+      const target = document.querySelector(".app");
+      const button = document.getElementById("screenshotButton");
+      button.disabled = true;
+      button.textContent = "Đang tạo ảnh...";
+
       try {
-        await navigator.clipboard.writeText(text);
-        error.style.color = "#047857";
-        error.textContent = "Đã sao chép kết quả.";
-      } catch {
-        error.style.color = "#b91c1c";
-        error.textContent = "Không sao chép tự động được. Bạn có thể chọn và sao chép kết quả thủ công.";
+        if (typeof html2canvas === "undefined") {
+          throw new Error("Không tải được công cụ chụp ảnh. Kiểm tra kết nối mạng rồi thử lại.");
+        }
+        const canvas = await html2canvas(target, {
+          backgroundColor: "#f3f4f6",
+          scale: 2,
+          useCORS: true
+        });
+        const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/png"));
+        if (!blob) throw new Error("Không tạo được ảnh.");
+
+        const file = new File([blob], "tinh-luc-phanh.png", { type: "image/png" });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          await navigator.share({ files: [file], title: "Tính Lực Phanh" });
+          error.style.color = "#047857";
+          error.textContent = "Đã tạo ảnh kết quả.";
+        } else {
+          const url = URL.createObjectURL(blob);
+          const link = document.createElement("a");
+          link.href = url;
+          link.download = "tinh-luc-phanh.png";
+          document.body.appendChild(link);
+          link.click();
+          link.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 1500);
+          error.style.color = "#047857";
+          error.textContent = "Đã tạo ảnh. Kiểm tra thư mục Tải xuống.";
+        }
+      } catch (e) {
+        if (e.name !== "AbortError") {
+          error.style.color = "#b91c1c";
+          error.textContent = e.message || "Chụp màn hình không thành công. Vui lòng thử lại.";
+        }
+      } finally {
+        button.disabled = false;
+        button.textContent = "Chụp màn hình";
       }
     });
   </script>
